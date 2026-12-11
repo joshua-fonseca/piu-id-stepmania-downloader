@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+
+# Per-user data the manager creates next to the scripts
+settings.json
+state.json
+seen.json
+sizes.json
+status.json
+*.tmp
+
+# Downloaded archives, songs and temporary extraction folders
+rars/
+organized/
