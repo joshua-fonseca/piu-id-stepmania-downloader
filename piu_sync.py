@@ -13,7 +13,8 @@ import asyncio, html, json, os, re, shutil, subprocess, sys, tempfile, types, ur
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RARS = os.path.join(HERE, 'rars')
-OUT = os.path.join(HERE, 'organized')      # the folder that CONTAINS the songs folder (also holds outdated_songs and the record file)
+ORGANIZED = os.path.join(HERE, 'organized')   # fixed: holds outdated_songs and the temporary extraction folders
+OUT = ORGANIZED      # the folder that CONTAINS the songs folder (by default; outdated_songs always lives in <program folder>/organized)
 STATE = os.path.join(HERE, 'state.json')
 FEED = 'https://pumpitupidstepmania.blogspot.com/feeds/posts/default?alt=json&max-results=500'
 def find_unrar():
@@ -165,7 +166,7 @@ def unrar(archive, out):
 
 # ---------------------------------------------------------------- consolidation
 # Every song folder lives in ONE folder (OUT/ALL_DIR). A small record file inside it notes which pack each song
-# came from; older copies of repeated songs are moved to OUT/outdated_songs.
+# came from; older copies of repeated songs are moved to OUTDATED (<program folder>/organized/outdated_songs).
 ALL_DIR = 'Pump It Up ID - StepMania'      # name of the songs folder (a colon is not allowed in Windows folder names)
 MANIFEST = '.piu_consolidation.json'
 vtuple = lambda v: tuple(int(x) for x in re.findall(r'\d+', v))
@@ -218,13 +219,14 @@ def _unique(folder_names, all_dir, name, version):
 
 
 SUPERSEDED_DIR = 'outdated_songs'      # older copies of a song that a newer pack replaced (kept, never deleted)
+OUTDATED = os.path.join(ORGANIZED, SUPERSEDED_DIR)   # fixed place, whatever songs folder is chosen
 
 
 def _supersede(m, path, version, name, own=False):
     """Move a song folder into outdated_songs/VERSION/ and remember it in the manifest.
     own=True means the folder is the player's (never merged or deleted: it gets a numbered name if the place is taken);
     own=False means a freshly extracted temp copy (merged into what is already there, then dropped)."""
-    base = os.path.join(OUT, SUPERSEDED_DIR, version)
+    base = os.path.join(OUTDATED, version)
     folder, dst = name, os.path.join(base, name)
     if os.path.isdir(dst) and not own:
         merge(path, dst)                                      # temp copy: only add missing files
@@ -236,7 +238,12 @@ def _supersede(m, path, version, name, own=False):
             dst = os.path.join(base, folder)
             n += 1
         os.makedirs(base, exist_ok=True)
-        os.rename(path, dst)
+        try:
+            shutil.move(path, dst)                            # may cross drives (copy, then delete)
+        except Exception:
+            if os.path.isdir(path):
+                shutil.rmtree(dst, ignore_errors=True)        # source still here: drop the half-copy so a retry starts clean
+            raise
     m.setdefault('superseded', {})[f'{version}/{folder}'] = dict(version=version, name=name, folder=folder)
 
 
@@ -245,7 +252,7 @@ def _forget_missing(m, all_dir):
     for folder in [f for f in m['songs'] if not os.path.isdir(os.path.join(all_dir, f))]:
         del m['songs'][folder]
     sup = m.get('superseded', {})
-    for key in [k for k in sup if not os.path.isdir(os.path.join(OUT, SUPERSEDED_DIR, sup[k]['version'], sup[k].get('folder', sup[k]['name'])))]:
+    for key in [k for k in sup if not os.path.isdir(os.path.join(OUTDATED, sup[k]['version'], sup[k].get('folder', sup[k]['name'])))]:
         del sup[key]
 
 
@@ -401,7 +408,7 @@ def _songs_on_disk():
             have.update(label.sub('', x).lower() for x in os.listdir(folder) if os.path.isdir(os.path.join(folder, x)))
     try:
         add(songs_dir())
-        sup = os.path.join(OUT, SUPERSEDED_DIR)
+        sup = OUTDATED
         if os.path.isdir(sup):
             for v in os.listdir(sup):
                 add(os.path.join(sup, v))
@@ -459,17 +466,18 @@ def unpack_nested(root):
 def clean_stale_temp():
     """Remove extraction folders (piu_xxxxxxxx) left behind by a crash."""
     try:
-        for d in os.listdir(OUT):
-            p = os.path.join(OUT, d)
-            if re.fullmatch(r'piu_[a-z0-9_]{8}', d) and os.path.isdir(p):
-                shutil.rmtree(p, ignore_errors=True)
+        for base in {ORGANIZED, OUT}:                        # OUT: older versions put temp folders beside the songs folder
+            for d in os.listdir(base):
+                p = os.path.join(base, d)
+                if re.fullmatch(r'piu_[a-z0-9_]{8}', d) and os.path.isdir(p):
+                    shutil.rmtree(p, ignore_errors=True)
     except OSError:
         pass
 
 
 def organize(archive, version, key=None):
-    os.makedirs(OUT, exist_ok=True)
-    tmp = tempfile.mkdtemp(prefix='piu_', dir=OUT)
+    os.makedirs(ORGANIZED, exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix='piu_', dir=ORGANIZED)    # never inside the songs folder's parent (StepMania could see it)
     try:
         if archive.lower().endswith('.zip'):
             try:

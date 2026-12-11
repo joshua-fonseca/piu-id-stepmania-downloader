@@ -24,7 +24,7 @@ What it does:
 * Checks the blog on every launch and tags packs that appeared since the last time.
 * Checks each download link and shows whether it still works and how large the file is.
 * Downloads one pack from MEGA and one from Google Drive at the same time. You can pause, resume or stop each one.
-* Puts every song in a single folder. If a song is in more than one pack, the newest copy keeps its name and the older copy goes to `outdated_songs`.
+* Puts every song in a single folder. If a song is in more than one pack, the newest copy keeps its name and the older copy goes to `outdated_songs`, which is always the `organized` folder next to the program, wherever your songs folder is.
 * Works out which packs you already have by looking at the songs in your folder, so it also works if you downloaded your songs some other way.
 * Never overwrites a song folder you already have. Re-downloading a pack only adds files that are missing.
 
