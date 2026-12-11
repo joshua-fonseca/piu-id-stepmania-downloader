@@ -102,6 +102,19 @@ def pick_link(links):
 
 
 # ---------------------------------------------------------------- download
+def find_archive(rars, key):
+    """An archive of this pack already in the RARs folder: 'V.3.3.0.rar', 'V.3.3.0 (No BGA).zip', ... (never a .part file).
+    The exact 'KEY.rar' wins. 'V.3.5.0' does not match the files of 'V.3.5.0_PART1'."""
+    try:
+        names = os.listdir(rars)
+    except OSError:
+        return None
+    pat = re.compile(re.escape(key) + r'(?:[ (\-].*)?\.(?:rar|zip)', re.I)
+    hits = sorted(n for n in names if pat.fullmatch(n) and os.path.isfile(os.path.join(rars, n)))
+    hits.sort(key=lambda n: n.lower() != (key + '.rar').lower())
+    return os.path.join(rars, hits[0]) if hits else None
+
+
 def gdrive(url, dest_dir, name):
     import gdown
     os.makedirs(dest_dir, exist_ok=True)
@@ -294,24 +307,27 @@ def _guess_pack(name, packs, have):
 
 def scan_existing():
     """One-time scan of a song folder the player already had: record which pack each song most likely came from,
-    so it is treated like songs this tool downloaded. Returns (matched, total)."""
+    so it is treated like songs this tool downloaded. Returns (matched, total, new): matched = songs that now have a
+    pack (already recorded or newly matched), new = songs matched by this scan."""
     m = load_manifest() or dict(all_dir=ALL_DIR, songs={})
     all_dir = songs_dir()
     if not os.path.isdir(all_dir):
-        return 0, 0
-    packs, have, matched, total = _pack_lists(), _songs_on_disk(), 0, 0
+        return 0, 0, 0
+    packs, have, matched, total, new = _pack_lists(), _songs_on_disk(), 0, 0, 0
     for folder in sorted(os.listdir(all_dir)):
         if not os.path.isdir(os.path.join(all_dir, folder)) or folder.startswith('.'):
             continue
         total += 1
         if folder in m['songs']:
+            matched += 1                                     # recorded by an earlier scan or download
             continue
         v = _guess_pack(folder, packs, have)
         if v:
             m['songs'][folder] = dict(version=v, name=folder)
             matched += 1
+            new += 1
     save_manifest(m)
-    return matched, total
+    return matched, total, new
 
 
 def place_song(src, version, name, have=None):

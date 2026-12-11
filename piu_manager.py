@@ -243,6 +243,10 @@ def start_job(key):
 
 def run_job(key):
     p = P[key]
+    have = S.find_archive(S.RARS, key)
+    if have:                                                 # the archive is already in the RARs folder: just unpack it
+        finish_job(key, [have])
+        return
     proc = subprocess.Popen([sys.executable, '-I', '-u', WORKER, p['src'], p['url'], key, S.RARS,
                              '1' if S.PREFER_BGA else '0'],
                             stdout=subprocess.PIPE, stderr=QUIET, text=True, bufsize=1,
@@ -270,6 +274,12 @@ def run_job(key):
         if files is None:
             p.update(status='failed', msg=friendly(err or 'download process ended unexpectedly'))
             return
+    finish_job(key, files)
+
+
+def finish_job(key, files):
+    p = P[key]
+    with LOCK:
         p['status'] = 'extracting'
         dl_size = sum(os.path.getsize(f) for f in files if os.path.exists(f))
     with EXTRACT:
@@ -432,8 +442,8 @@ def run_scan():
     """Match the songs already in the songs folder to packs (needs the blog lists, so it runs after the blog check)."""
     try:
         with EXTRACT:
-            matched, total = S.scan_existing()
-        note(f'Scanned your songs: {matched} of {total} matched to a pack', GREEN, 15)
+            matched, total, new = S.scan_existing()
+        note(f'Scanned your songs: {matched} of {total} matched to a pack' + (f' ({new} new)' if new else ''), GREEN, 15)
         SCAN[0] = False
         save_settings()
     except Exception as ex:
@@ -483,6 +493,7 @@ def commit_edit():
 # ------------------------------------------------------------------ screen
 WHITE = '\x1b[97m'
 RED, GREEN, GREY, BLUE, RST = '\x1b[31m', '\x1b[32m', '\x1b[38;5;247m', '\x1b[96m', '\x1b[0m'
+YELLOW = '\x1b[33m'
 vkey = S.vtuple
 
 
@@ -514,9 +525,11 @@ def row(key, p, selected):
         col, detail = GREY, 'not downloaded  (' + (p['msg'] or 'stopped') + ')'
     elif s == 'failed':
         col, detail = RED, 'FAILED: ' + p['msg']
+    elif s == 'notdl' and p.get('archive'):
+        col, detail = YELLOW, f"[downloaded {p['archive'] / 1048576:,.0f} MB, needs extracting]"
     else:
         col, detail = GREY, 'not downloaded'
-    if s in ('notdl', 'stopped', 'failed', 'queued'):
+    if s in ('notdl', 'stopped', 'failed', 'queued') and not (s == 'notdl' and p.get('archive')):
         if p['avail'] == 'ok' and p['size']:
             detail += f"  [link ok, {p['size'] / 1048576:,.0f} MB]"
         elif p['avail'] == 'ok' and p['src'] == 'drive':
@@ -681,6 +694,10 @@ def main():
             S.require_unrar()
         except S.UnrarMissing as ex:
             note(str(ex), RED, 3600)
+        for k in P:
+            if k not in found:
+                arc = S.find_archive(S.RARS, k)             # archive already in the RARs folder but not unpacked yet
+                P[k]['archive'] = os.path.getsize(arc) if arc else 0
         check_links([k for k in P if P[k]['avail'] is None])
         fill_sizes([k for k in P if P[k]['status'] == 'done'])
         sel, off, selkey = FIRST, [0], None

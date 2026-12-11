@@ -49,7 +49,9 @@ Say "Found $ver ($py)" 'Green'
 
 # ---- 2. Install folder (asked, not hardcoded)
 $here = (Get-Location).Path
-$ans = Read-Host "Install in the current folder ($here\PIUIDSM_tool)? Recommended: run this from your StepMania Songs folder. (Y/n)"
+Say 'Installing this will create a new folder PIUIDSM_tool.'
+Say "It is recommended to run this in your StepMania's Songs folder."
+$ans = Read-Host "Install in the current folder ($here)? (Y/n)"
 if ($ans -eq '' -or $ans -match '^[Yy]') {
     $Dir = Join-Path $here 'PIUIDSM_tool'
 } else {
