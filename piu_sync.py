@@ -66,9 +66,11 @@ def post_titles(body):
     """Song titles ('Artist - Title (BPM n)' lines) listed in a post, without the shared Unreleased Songs Pack."""
     text = html.unescape(re.sub(r'<[^>]+>', '', re.sub(r'<br\s*/?>|</p>|</div>|</li>', '\n', body))).replace('\xa0', ' ')
     head = re.split(r'DOWNLOAD|OLD VERSION|UNRELEASE', text)[0]       # the button text is upper-case; intro prose says 'Download and play'
+    if re.search(r'^\s*NEW SONGS\b.*$', head, re.M):
+        head = re.split(r'^\s*NEW SONGS\b.*$', head, 1, re.M)[1]       # patch posts: skip the "What's new" changelog above the list
     out = []
     for line in head.splitlines():
-        line = re.sub(r'\s*\|.*$|\s*\(BPM[^)]*\)\s*$', '', re.sub(r'^[-*\u2022]\s+', '', line.strip()))
+        line = re.sub(r'\s*\|.*$|\s*\(BPM[^)]*\).*$', '', re.sub(r'^[-*\u2022]\s+', '', line.strip()))
         if ' - ' in line and len(line) < 120 and not re.match(r'^[SD]\d', line):
             out.append(line.split(' - ', 1)[1].strip())
     return out
@@ -256,6 +258,11 @@ def _forget_missing(m, all_dir):
         del sup[key]
 
 
+def norm(title):
+    """Song name for comparing: lower case, no punctuation or spaces ("Movin'" == "Movin", "[full song]" == "-FULL SONG-")."""
+    return re.sub(r'[\W_]+', '', title.lower()) or title.lower()
+
+
 def _pack_lists(exclude=None):
     """Base version -> lowercase song names (parts merged), from the exact folder lists and the blog posts."""
     lists = dict(BLOG_SONGS)
@@ -263,7 +270,7 @@ def _pack_lists(exclude=None):
     packs = {}
     for key, names in lists.items():
         if key.split('_')[0] != exclude:
-            packs.setdefault(key.split('_')[0], set()).update(n.lower() for n in names)
+            packs.setdefault(key.split('_')[0], set()).update(norm(n) for n in names)
     return packs
 
 
@@ -271,7 +278,7 @@ def _guess_pack(name, packs, have):
     """Which pack a song folder most likely came from. Candidates are the packs that contain a song of that name.
     The evidence is the player's OTHER songs: a candidate that has songs of its own (in no other pack) on disk
     wins, newest first; with no evidence at all, the newest candidate. None if no pack is known to have the song."""
-    low = name.lower()
+    low = norm(name)
     cands = [v for v, names in packs.items() if low in names]
     if not cands:
         return None
@@ -400,12 +407,35 @@ def record_index(key, names):
     os.replace(tmp, INDEX_FILE)
 
 
+INDEX_URL = 'https://raw.githubusercontent.com/joshua-fonseca/piu-id-stepmania-downloader/main/songs_index.json'
+
+
+def update_index():
+    """Merge the newest published songs_index.json into the local one. Any problem (offline, bad data): keep the local file."""
+    try:
+        req = urllib.request.Request(INDEX_URL, headers={'User-Agent': 'Mozilla/5.0', 'Cache-Control': 'no-cache'})
+        remote = json.load(urllib.request.urlopen(req, timeout=10))
+        if not isinstance(remote, dict) or not all(isinstance(k, str) and isinstance(v, list) and all(isinstance(x, str) for x in v)
+                                                   for k, v in remote.items()):
+            return False
+        local = load_index()
+        merged = {k: sorted(set(local.get(k, [])) | set(remote.get(k, []))) for k in set(local) | set(remote)}
+        if merged == local:
+            return False
+        tmp = INDEX_FILE + '.tmp'
+        json.dump(merged, open(tmp, 'w', encoding='utf-8'), indent=1)
+        os.replace(tmp, INDEX_FILE)
+        return True
+    except Exception:
+        return False
+
+
 def _songs_on_disk():
     have = set()
     label = re.compile(r'\s*\(V\.[\d.]+\)(\s\d+)?$|\s*\(restored( \d+)?\)$')
     def add(folder):
         if os.path.isdir(folder):
-            have.update(label.sub('', x).lower() for x in os.listdir(folder) if os.path.isdir(os.path.join(folder, x)))
+            have.update(norm(label.sub('', x)) for x in os.listdir(folder) if os.path.isdir(os.path.join(folder, x)))
     try:
         add(songs_dir())
         sup = OUTDATED
@@ -421,19 +451,19 @@ def find_packs(blog=None):
     """Pack keys that look present on disk. Part-level entries only match their own part; version-level entries
     (seeded from folders) are only used for single-part packs."""
     idx = load_index()
-    known = {x.lower() for names in idx.values() for x in names}      # songs of packs we have real folder lists for
+    known = {norm(x) for names in idx.values() for x in names}      # songs of packs we have real folder lists for
     for key, titles in (blog or {}).items():          # packs never organized here: use the blog post's song list
-        titles = [t for t in titles if t.lower() not in known]       # a song that is also in a known pack proves nothing
+        titles = [t for t in titles if norm(t) not in known]       # a song that is also in a known pack proves nothing
         if key not in idx and not any(k.startswith(key + '_') or k == key for k in idx) and titles:
             idx[key] = titles
     have = _songs_on_disk()
     newest = {}
     for key, names in idx.items():
         for n in names:
-            n = n.lower()
+            n = norm(n)
             if n not in newest or vtuple(key) > vtuple(newest[n]):
                 newest[n] = key
-    return {key for key, names in idx.items() if any(newest.get(n.lower()) == key and n.lower() in have for n in names)}
+    return {key for key, names in idx.items() if any(newest.get(norm(n)) == key and norm(n) in have for n in names)}
 
 
 def unpack_nested(root):

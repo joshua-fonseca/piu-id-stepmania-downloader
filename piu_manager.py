@@ -381,12 +381,10 @@ def needs_setup():
 
 def first_run_setup(ask=input, say=print):
     """First launch: use the player's existing song folder as it is, or start fresh."""
-    say('Ensure your PIU ID SM songs are all in one folder.')
-    say('(No songs yet? Just press Enter to start fresh. You can change the folder later under EDITABLE SETTINGS.)')
-    say('Example: C:\\StepMania\\Songs\\Pump It Up ID')
+    say("Ensure your PIUIDSM songs are all in one folder. If you don't have a folder, pressing enter will create an empty one for you.")
     while True:
         try:
-            text = ask('Paste the PATH of your PIU ID SM folder: ').strip().strip('"').strip("'")
+            text = ask('Paste the PATH of your PIUIDSM folder (I.e., C:\\StepMania\\Songs\\Pump It Up ID): ').strip().strip('"').strip("'")
         except EOFError:
             text = ''                                        # no console input: start fresh
         if not text:
@@ -653,6 +651,7 @@ def main():
     try:
         OUT.write('\x1b[H\x1b[J\x1b[1mPIUDSM Download Manager\x1b[0m\nChecking the blog...\n')
         OUT.flush()
+        S.update_index()                                     # newest song lists from GitHub; offline or failed: keep the local file
         try:
             packs = S.fetch_posts()
         except Exception as ex:

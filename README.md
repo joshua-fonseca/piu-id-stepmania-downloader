@@ -10,7 +10,6 @@ A terminal program that downloads the fan-made StepMania packs for Pump It Up ID
     <li><a href="#about-the-project">About the project</a></li>
     <li><a href="#getting-started">Getting started</a></li>
     <li><a href="#usage">Usage</a></li>
-    <li><a href="#roadmap">Roadmap</a></li>
     <li><a href="#acknowledgments">Acknowledgments</a></li>
   </ol>
 </details>
@@ -19,7 +18,8 @@ A terminal program that downloads the fan-made StepMania packs for Pump It Up ID
 
 The blog posts a new pack every few months. Each pack is a large archive on MEGA or Google Drive, and some of the older links no longer work. This program reads the blog, shows every pack from V.3.1.0 onward in a list, and downloads and unpacks the ones you pick.
 
-What it does:
+<details>
+<summary>What it does</summary>
 
 * Checks the blog on every launch and tags packs that appeared since the last time.
 * Checks each download link and shows whether it still works and how large the file is.
@@ -27,6 +27,8 @@ What it does:
 * Puts every song in a single folder. If a song is in more than one pack, the newest copy keeps its name and the older copy goes to `outdated_songs`, which is always the `organized` folder next to the program, wherever your songs folder is.
 * Works out which packs you already have by looking at the songs in your folder, so it also works if you downloaded your songs some other way.
 * Never overwrites a song folder you already have. Re-downloading a pack only adds files that are missing.
+
+</details>
 
 It downloads the NO BGA version of each pack.
 
@@ -60,7 +62,8 @@ irm https://raw.githubusercontent.com/joshua-fonseca/piu-id-stepmania-downloader
 
 The script checks for Python, asks whether to install in the folder you ran it from (recommended: your StepMania `Songs` folder) or in another folder you type, downloads the program there, installs the Python packages and offers to start the program. If you would rather read it first, download `install.ps1`, open it in a text editor, then run it.
 
-By hand:
+<details>
+<summary>Install by hand</summary>
 
 1. Clone the repo
    ```powershell
@@ -77,6 +80,8 @@ By hand:
    python piu_manager.py
    ```
 
+</details>
+
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Usage
@@ -84,8 +89,8 @@ By hand:
 The first time you run it, the program asks for your songs folder:
 
 ```
-Ensure your PIU ID SM songs are all in one folder.
-Paste the PATH of your PIU ID SM folder:
+Ensure your PIUIDSM songs are all in one folder. If you don't have a folder, pressing enter will create an empty one for you.
+Paste the PATH of your PIUIDSM folder (I.e., C:\StepMania\Songs\Pump It Up ID):
 ```
 
 * If you already have songs, paste the path to the folder that holds them, for example `C:\StepMania\Songs\Pump It Up ID`. The songs must all be directly inside that folder, not in `V.3.6.0`-style subfolders. The program scans the folder once and marks the packs you already have.
@@ -115,17 +120,6 @@ A green row is a pack whose songs are on your disk. A red row is a link that was
 
 How it decides a pack is downloaded: it compares your folder names with the song lists in `songs_index.json`. For packs without an exact list yet, it falls back to the song titles on the blog post. A pack counts as downloaded if at least one of its songs is in your folder. A song that appears in several packs counts for the newest one.
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## Roadmap
-
-- [x] Download from MEGA and Google Drive
-- [x] Detect packs already on disk
-- [x] Keep older copies of repeated songs in `outdated_songs`
-- [ ] Exact song lists in `songs_index.json` for every pack. Six of seventeen are done.
-- [ ] A "downloaded, N songs missing" status for packs you only partly have
-- [ ] A choice between NO BGA and BGA downloads
-
 Versions below V.3.1.0 are not included. Their links on the blog have been taken down.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -133,6 +127,5 @@ Versions below V.3.1.0 are not included. Their links on the blog have been taken
 ## Acknowledgments
 
 * The charts are made by the community and posted on the [Pump It Up ID StepMania blog](https://pumpitupidstepmania.blogspot.com/). This program only links to what is posted there.
-* [Best-README-Template](https://github.com/othneildrew/Best-README-Template)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
