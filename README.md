@@ -58,7 +58,7 @@ With the install script. Open PowerShell and run:
 irm https://raw.githubusercontent.com/joshua-fonseca/piu-id-stepmania-downloader/main/install.ps1 | iex
 ```
 
-The script checks for Python, downloads the program into `Documents\PIUIDSM`, installs the Python packages, puts a shortcut on your desktop and offers to start the program. If you would rather read it first, download `install.ps1`, open it in a text editor, then run it.
+The script checks for Python, asks where to install (default: a `PIUIDSM` folder inside the folder you ran it from), downloads the program there, installs the Python packages and offers to start the program. If you would rather read it first, download `install.ps1`, open it in a text editor, then run it.
 
 By hand:
 
