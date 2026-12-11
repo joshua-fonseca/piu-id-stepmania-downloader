@@ -489,7 +489,9 @@ def find_packs(blog=None):
             n = norm(n)
             if n not in newest or vtuple(key) > vtuple(newest[n]):
                 newest[n] = key
-    return {key for key, names in idx.items() if any(newest.get(norm(n)) == key and norm(n) in have for n in names)}
+    # a pack also counts when every one of its songs is on disk (e.g. all its songs were re-released in a newer pack)
+    return {key for key, names in idx.items()
+            if any(newest.get(norm(n)) == key and norm(n) in have for n in names) or (names and all(norm(n) in have for n in names))}
 
 
 def unpack_nested(root):

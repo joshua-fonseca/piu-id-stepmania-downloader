@@ -506,6 +506,8 @@ def commit_edit():
 WHITE = '\x1b[97m'
 RED, GREEN, GREY, BLUE, RST = '\x1b[31m', '\x1b[32m', '\x1b[38;5;247m', '\x1b[96m', '\x1b[0m'
 YELLOW = '\x1b[33m'
+LINK_W = 17                                       # width of the blog link column (fits its header)
+LINK = '\x1b[4;38;5;33m'                          # underlined hyperlink blue
 vkey = S.vtuple
 
 
@@ -514,6 +516,17 @@ def short_path(path):
     drive, rest = os.path.splitdrive(path)
     parts = [x for x in re.split(r'[\\/]+', rest) if x]
     return drive + '\\...\\' + '\\'.join(parts[-3:]) if len(parts) > 3 else path
+
+
+def clip(text, n):
+    """Cut a coloured line to n visible characters without splitting an escape sequence (colours, links)."""
+    out, seen = [], 0
+    for tok in re.split(r'(\x1b\[[0-9;]*m|\x1b\]8;;[^\x07\x1b]*\x1b\\)', text):
+        if tok.startswith('\x1b'):
+            out.append(tok)
+        elif seen < n:
+            out.append(tok[:n - seen]); seen += len(tok[:n - seen])
+    return ''.join(out)
 
 
 def row(key, p, selected):
@@ -557,18 +570,20 @@ def row(key, p, selected):
             detail += '  [checking link...]'
     name_p = f'{name:<15}'
     blog = S.BLOGS.get(key, '')
-    blog_c = f'\x1b]8;;{blog}\x1b\\blog\x1b]8;;\x1b\\' if blog else '    '    # clickable link (Windows Terminal etc.)
-    mid_c = f" {p.get('date', ''):<10}     {p['src']:<6} {blog_c}  {'NEW  ' if key in NEW else '     '}"
-    mid = f" {p.get('date', ''):<10}     {p['src']:<6} {'blog' if blog else '    '}  {'NEW  ' if key in NEW else '     '}"
+    new = 'NEW  ' if key in NEW else '     '
+    head_c = f" {p.get('date', ''):<10}     {p['src']:<6} "
+    link_c = (f'\x1b]8;;{blog}\x1b\\' + LINK + 'blog link' + RST + '\x1b]8;;\x1b\\' + ' ' * (LINK_W - 9)) if blog else ' ' * LINK_W   # clickable in Windows Terminal etc.
+    mid = head_c + link_c + ' ' + new
+    mid_plain = head_c + (('blog link' if blog else '').ljust(LINK_W)) + ' ' + new
     # version / date / source / NEW use the normal text colour; only the status text carries the status colour
     arrow = (BLUE + '>' + RST) if selected else ' '        # cyan arrow + cyan version number on the selected row
     nm = (BLUE + name_p + RST) if selected else name_p
-    plain = ('>' if selected else ' ') + ' ' + name_p + mid + detail
+    plain = ('>' if selected else ' ') + ' ' + name_p + mid_plain + detail
     if s in ('done', 'failed') or p['avail'] == 'bad':     # downloaded (green) and error (red) rows are coloured end to end
         arrow = (BLUE + '>' + col) if selected else ' '
         nm = (BLUE + name_p + col) if selected else name_p
-        return col + arrow + ' ' + nm + mid_c + detail + RST, plain
-    return RST + arrow + ' ' + nm + mid_c + col + detail + RST, plain
+        return col + arrow + ' ' + nm + mid + col + detail + RST, plain
+    return RST + arrow + ' ' + nm + mid + col + detail + RST, plain
 
 
 def frame(sel, offset_holder):
@@ -605,15 +620,15 @@ def frame(sel, offset_holder):
                 'Enter: start / pause / resume / edit path',
                 'Shift+Enter: stop',
                 'Q: quit']
-    cols_hdr = '\x1b[1m' + '  ' + f"{'VERSION':<15} {'DATE':<10}     {'SOURCE':<6} {'BLOG':<4}  {'':<5}STATUS" + RST
+    cols_hdr = '\x1b[1m' + '  ' + f"{'VERSION':<15} {'DATE':<10}     {'SOURCE':<6} {'BLOG (ctrl+click)':<{LINK_W}} {'':<5}STATUS" + RST
     head_hint = GREY + ('...press up to show more' if above else 'start of list') + RST
     tail = GREY + ('...press down to show more' if more else 'end of list') + RST
     w = max(40, min(cols - 1, 110))
     ch = '\u2500' if (getattr(OUT, 'encoding', '') or '').lower().startswith('utf') else '-'
     rule = GREY + ch * w + RST
-    strip = lambda t: re.sub(r'\x1b\[[0-9;]*m', '', t)
+    strip = lambda t: re.sub(r'\x1b\[[0-9;]*m|\x1b\]8;;[^\x07\x1b]*\x1b\\', '', t)
     topline = (NOTE[2] + NOTE[0] + RST) if time.time() < NOTE[1] else CHECK[0]
-    colored = [f'\x1b[1m{head}{RST}', topline, rule, '\x1b[1mEDITABLE SETTINGS' + RST] + paths + [rule, cols_hdr, head_hint] + [c[:cols + 40] for c, _ in body] + [tail, rule] + foot
+    colored = [f'\x1b[1m{head}{RST}', topline, rule, '\x1b[1mEDITABLE SETTINGS' + RST] + paths + [rule, cols_hdr, head_hint] + [clip(c, cols) for c, _ in body] + [tail, rule] + foot
     plain = [strip(x) for x in colored[:12]] + [t for _, t in body] + [strip(tail), strip(rule)] + [strip(f) for f in foot]
     return colored, plain
 
