@@ -172,6 +172,14 @@ def require_unrar():
         raise UnrarMissing('WinRAR (UnRAR.exe) not found - install WinRAR, then press Enter to retry')
 
 
+def is_zip(path):
+    """Judge by the file's content, not its name: some Drive packs are ZIP files saved as '.rar'."""
+    try:
+        return zipfile.is_zipfile(path)
+    except OSError:
+        return False
+
+
 def unrar(archive, out):
     require_unrar()
     quiet = subprocess.DEVNULL if UNRAR_QUIET else None
@@ -494,9 +502,9 @@ def unpack_nested(root):
             os.makedirs(out, exist_ok=True)
             ok = False
             try:
-                if a.lower().endswith('.zip'):
+                if is_zip(a):
                     zipfile.ZipFile(a).extractall(out); ok = True
-                elif a.lower().endswith('.rar'):
+                elif a.lower().endswith(('.rar', '.zip')):
                     ok = unrar(a, out)
             except Exception as ex:
                 print('   !! nested', os.path.basename(a), ex)
@@ -525,7 +533,7 @@ def organize(archive, version, key=None):
     os.makedirs(ORGANIZED, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix='piu_', dir=ORGANIZED)    # never inside the songs folder's parent (StepMania could see it)
     try:
-        if archive.lower().endswith('.zip'):
+        if is_zip(archive):
             try:
                 zipfile.ZipFile(archive).extractall(tmp); ok = True
             except Exception as ex:
