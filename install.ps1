@@ -26,6 +26,7 @@ function Find-Python {
     return $null
 }
 
+Say 'Checking for Python...'
 $py = Find-Python
 if (-not $py) {
     Say 'Python 3 was not found.' 'Yellow'
@@ -42,12 +43,20 @@ if (-not $py) {
         return
     }
 }
-Say "Python: $py"
+$ver = (& $py --version 2>&1 | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or -not $ver) { $ver = 'unknown version' }
+Say "Found $ver ($py)" 'Green'
 
-# ---- 2. Install folder (asked, not hardcoded; Enter accepts the default)
-$default = Join-Path (Get-Location).Path 'PIUIDSM'
-$ans = Read-Host "Install folder [$default]"
-$Dir = if ($ans.Trim()) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ans.Trim().Trim('"')) } else { $default }
+# ---- 2. Install folder (asked, not hardcoded)
+$here = (Get-Location).Path
+$ans = Read-Host "Install in the current folder ($here)? Recommended: run this from your StepMania Songs folder. (Y/n)"
+if ($ans -eq '' -or $ans -match '^[Yy]') {
+    $Dir = $here
+} else {
+    $p = (Read-Host 'Install folder (full path)').Trim().Trim('"')
+    if (-not $p) { Say 'No folder given - nothing installed.' 'Red'; return }
+    $Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($p)
+}
 
 # ---- 3. Files (settings.json is never touched, so re-running updates the scripts and keeps your settings)
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
