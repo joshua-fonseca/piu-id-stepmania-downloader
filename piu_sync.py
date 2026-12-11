@@ -31,6 +31,7 @@ SIM = ('.sm', '.ssc')
 SHARED_IDS = {'1iwms8-DBJJXFfOGk2jedpZats0-tlIJU', '18MhKccycoflUlu4k1Ndk354GD35D1V0T',
               '1bSm4LVYkypd4LOtNbSsmf5iP0HaLoO3o', '1JNCr3OzRuJGEinWjkOEx8LIsOGcWWX8g'}
 BLOG_SONGS = {}              # pack key -> song titles listed in the blog post (filled by fetch_posts)
+BLOGS = {}                   # pack key -> URL of the blog post (filled by fetch_posts)
 DATES = {}                   # pack key -> post date as MM/DD/YYYY (filled by fetch_posts)
 DRY = '--dry-run' in sys.argv
 PREFER_BGA = '--bga' in sys.argv
@@ -58,6 +59,7 @@ def fetch_posts():
             packs[key] = url
             y, mo, d = e['published']['$t'][:10].split('-')      # the blog's own calendar date
             DATES[key] = f'{mo}/{d}/{y}'
+            BLOGS[key] = next((l['href'] for l in e.get('link', []) if l.get('rel') == 'alternate'), '')
             BLOG_SONGS[key] = post_titles(body)
     return packs
 

@@ -509,6 +509,13 @@ YELLOW = '\x1b[33m'
 vkey = S.vtuple
 
 
+def short_path(path):
+    """Long folder paths shown as C:\\...\\last\\three\\folders (display only)."""
+    drive, rest = os.path.splitdrive(path)
+    parts = [x for x in re.split(r'[\\/]+', rest) if x]
+    return drive + '\\...\\' + '\\'.join(parts[-3:]) if len(parts) > 3 else path
+
+
 def row(key, p, selected):
     s, name = p['status'], key.replace('_', ' ')
     if s == 'done':
@@ -549,7 +556,10 @@ def row(key, p, selected):
         elif p['avail'] is None:
             detail += '  [checking link...]'
     name_p = f'{name:<15}'
-    mid = f" {p.get('date', ''):<10}     {p['src']:<6} {'NEW  ' if key in NEW else '     '}"
+    blog = S.BLOGS.get(key, '')
+    blog_c = f'\x1b]8;;{blog}\x1b\\blog\x1b]8;;\x1b\\' if blog else '    '    # clickable link (Windows Terminal etc.)
+    mid_c = f" {p.get('date', ''):<10}     {p['src']:<6} {blog_c}  {'NEW  ' if key in NEW else '     '}"
+    mid = f" {p.get('date', ''):<10}     {p['src']:<6} {'blog' if blog else '    '}  {'NEW  ' if key in NEW else '     '}"
     # version / date / source / NEW use the normal text colour; only the status text carries the status colour
     arrow = (BLUE + '>' + RST) if selected else ' '        # cyan arrow + cyan version number on the selected row
     nm = (BLUE + name_p + RST) if selected else name_p
@@ -557,8 +567,8 @@ def row(key, p, selected):
     if s in ('done', 'failed') or p['avail'] == 'bad':     # downloaded (green) and error (red) rows are coloured end to end
         arrow = (BLUE + '>' + col) if selected else ' '
         nm = (BLUE + name_p + col) if selected else name_p
-        return col + arrow + ' ' + nm + mid + detail + RST, plain
-    return RST + arrow + ' ' + nm + mid + col + detail + RST, plain
+        return col + arrow + ' ' + nm + mid_c + detail + RST, plain
+    return RST + arrow + ' ' + nm + mid_c + col + detail + RST, plain
 
 
 def frame(sel, offset_holder):
@@ -583,7 +593,7 @@ def frame(sel, offset_holder):
                                            ('Hide removed links:', None, 'ON' if HIDE[0] else 'OFF'),
                                            ('Packs shown:', None, str(PAGE[0]) + (f'  (only {vis} fit - make the window taller)' if vis < PAGE[0] else '')),
                                            ('Delete archives:', None, 'ON' if DELETE_RAR[0] else 'OFF'))):
-        shown = (e['text'] + '_') if (e and e['target'] == tgt) else val
+        shown = (e['text'] + '_') if (e and e['target'] == tgt) else (short_path(val) if tgt else val)
         arrow = (BLUE + '>' + RST) if sel == i else ' '
         label = label.ljust(20)
         lab = (BLUE + label + RST) if sel == i else label
@@ -595,7 +605,7 @@ def frame(sel, offset_holder):
                 'Enter: start / pause / resume / edit path',
                 'Shift+Enter: stop',
                 'Q: quit']
-    cols_hdr = '\x1b[1m' + '  ' + f"{'VERSION':<15} {'DATE':<10}     {'SOURCE':<6}      STATUS" + RST
+    cols_hdr = '\x1b[1m' + '  ' + f"{'VERSION':<15} {'DATE':<10}     {'SOURCE':<6} {'BLOG':<4}  {'':<5}STATUS" + RST
     head_hint = GREY + ('...press up to show more' if above else 'start of list') + RST
     tail = GREY + ('...press down to show more' if more else 'end of list') + RST
     w = max(40, min(cols - 1, 110))
