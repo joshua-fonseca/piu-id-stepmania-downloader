@@ -32,12 +32,13 @@ EDIT = [None]                                   # {'target': 'rars'|'out', 'text
 NOTE = ['', 0.0, '']                            # temporary message shown under the title: text, show-until, colour
 PENDING = []
 PAGE = [10]                                     # setting: how many packs the list shows at a time (5 / 10 / 20, default 10)
+DELETE_RAR = [True]                             # setting: delete the downloaded archive once its songs are unpacked (default ON)
 HIDE = [False]                                  # setting: hide packs whose download link was removed (default OFF)
 SCAN = [False]                                  # True after a player's own folder was adopted: scan it once after the blog check
 MANUAL = '--auto' not in sys.argv              # default: start nothing until you press Enter
 k32, nt = ctypes.windll.kernel32, ctypes.windll.ntdll
 QUIET = subprocess.DEVNULL
-FIRST = 5                                       # selection index of the first pack row (0-4 are the settings rows)
+FIRST = 6                                       # selection index of the first pack row (0-5 are the settings rows)
 
 
 S.UNRAR_QUIET = True                             # keep UnRAR from writing over the screen
@@ -295,6 +296,10 @@ def finish_job(key, files):
             state[key] = p['url']
             json.dump(state, open(S.STATE, 'w'), indent=1)
             p.update(status='done', msg='', size=dl_size)
+            if DELETE_RAR[0]:                                # unpacked fine: the archive is no longer needed
+                for f in files:
+                    try: os.remove(f)
+                    except OSError: pass
             if dl_size:
                 SIZES[key] = dl_size
                 save_sizes()
@@ -368,11 +373,12 @@ def load_settings():
             KEEP['songs'] = songs
     SCAN[0] = bool(cfg.get('scan_pending'))
     HIDE[0] = bool(cfg.get('hide_removed'))
+    DELETE_RAR[0] = cfg.get('delete_archives', True) is not False
     PAGE[0] = cfg.get('page_size') if cfg.get('page_size') in (5, 10, 20) else 10
 
 
 def save_settings():
-    cfg = dict(rars=KEEP.get('rars', S.RARS), songs=KEEP.get('songs', S.songs_dir()), hide_removed=HIDE[0], page_size=PAGE[0])
+    cfg = dict(rars=KEEP.get('rars', S.RARS), songs=KEEP.get('songs', S.songs_dir()), hide_removed=HIDE[0], page_size=PAGE[0], delete_archives=DELETE_RAR[0])
     if SCAN[0]:
         cfg['scan_pending'] = True
     tmp = SETTINGS + '.tmp'
@@ -448,6 +454,12 @@ def run_scan():
         save_settings()
     except Exception as ex:
         note(f'Could not scan your songs (will try again next time): {ex}', RED, 15)
+
+
+def toggle_delete_rar():
+    DELETE_RAR[0] = not DELETE_RAR[0]
+    save_settings()
+    note('Delete archives: ' + ('ON - the archive is deleted once its songs are unpacked' if DELETE_RAR[0] else 'OFF - archives are kept in the RAR output folder'), GREY)
 
 
 def toggle_hide():
@@ -550,12 +562,12 @@ def row(key, p, selected):
 
 
 def frame(sel, offset_holder):
-    """sel: 0 = RAR output, 1 = PIUIDSM pack folder, 2 = download mode, 3 = hide removed links, 4 = packs shown, 5+ = packs."""
+    """sel: 0 = RAR output, 1 = PIUIDSM pack folder, 2 = download mode, 3 = hide removed links, 4 = packs shown, 5 = delete archives, 6+ = packs."""
     cols, lines = shutil.get_terminal_size((100, 30))
     with LOCK:
         keys = visible_keys()
         psel = sel - FIRST
-        vis = min(PAGE[0], max(3, lines - 20))     # packs shown at a time (setting; fewer if the window is short)
+        vis = min(PAGE[0], max(3, lines - 21))     # packs shown at a time (setting; fewer if the window is short)
         off = offset_holder[0]
         off = min(max(off, psel - vis + 1), max(psel, 0)) if keys else 0
         off = max(0, min(off, max(0, len(keys) - vis)))
@@ -569,7 +581,8 @@ def frame(sel, offset_holder):
     for i, (label, tgt, val) in enumerate((('RAR output:', 'rars', S.RARS), ('PIUIDSM Pack Folder:', 'out', S.songs_dir()),
                                            ('Download mode:', None, 'NO BGA'),
                                            ('Hide removed links:', None, 'ON' if HIDE[0] else 'OFF'),
-                                           ('Packs shown:', None, str(PAGE[0]) + (f'  (only {vis} fit - make the window taller)' if vis < PAGE[0] else '')))):
+                                           ('Packs shown:', None, str(PAGE[0]) + (f'  (only {vis} fit - make the window taller)' if vis < PAGE[0] else '')),
+                                           ('Delete archives:', None, 'ON' if DELETE_RAR[0] else 'OFF'))):
         shown = (e['text'] + '_') if (e and e['target'] == tgt) else val
         arrow = (BLUE + '>' + RST) if sel == i else ' '
         label = label.ljust(20)
@@ -729,6 +742,7 @@ def main():
                 elif sel == 2: note('Download mode: only NO BGA is available for now', GREY)
                 elif sel == 3: toggle_hide()
                 elif sel == 4: cycle_page()
+                elif sel == 5: toggle_delete_rar()
                 else: press_enter(keys[sel - FIRST])
             elif key == 'shift_enter' and sel >= FIRST: press_stop(keys[sel - FIRST])
             selkey = keys[sel - FIRST] if FIRST <= sel < len(keys) + FIRST else None

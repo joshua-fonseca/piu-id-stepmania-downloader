@@ -112,6 +112,7 @@ Settings:
 * RAR output: where the downloaded archives are kept.
 * PIUIDSM Pack Folder: your songs folder.
 * Hide removed links: hides packs whose link no longer works. Off by default.
+* Delete archives: deletes the downloaded archive once its songs are unpacked, to save disk space. On by default.
 * Packs shown: how many rows the list shows at once (5, 10 or 20). The window needs to be tall enough for 20.
 
 Start the program with `python piu_manager.py --auto` to queue every pack that is not downloaded and start them without pressing Enter.
