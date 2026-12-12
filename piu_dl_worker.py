@@ -15,6 +15,18 @@ def out(*a):
     print(*a, flush=True)
 
 
+def move_into_place(src, dst):
+    """os.replace, retrying while Windows still has the file open (antivirus scanning a fresh download: WinError 32)."""
+    for attempt in range(60):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == 59:
+                raise
+            time.sleep(2)
+
+
 def prog(n, total):
     now = time.time()
     if now - last[0] > 0.4:
@@ -35,14 +47,14 @@ def drive():
             if not os.path.exists(target):
                 if not gdown.download(id=f.id, output=target + '.part', quiet=True, progress=prog):
                     raise RuntimeError('Drive refused the download (quota?)')
-                os.replace(target + '.part', target)
+                move_into_place(target + '.part', target)
             done.append(target)
         return done
     target = os.path.join(rars, key + '.rar')
     if not os.path.exists(target):
         if not gdown.download(id=fid, output=target + '.part', quiet=True, progress=prog):
             raise RuntimeError('Drive refused the download (quota?)')
-        os.replace(target + '.part', target)
+        move_into_place(target + '.part', target)
     return [target]
 
 
@@ -72,7 +84,7 @@ def mega():
         path = m.download_url(url, dest_path=rars, dest_filename=key + '.rar.part')
     finally:
         stop.set()
-    os.replace(str(path), target)
+    move_into_place(str(path), target)
     return [target]
 
 
