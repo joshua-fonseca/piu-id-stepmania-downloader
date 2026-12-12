@@ -80,11 +80,24 @@ def mega():
                     pass
             time.sleep(0.7)
     threading.Thread(target=watch, daemon=True).start()
+    part = os.path.join(rars, key + '.rar.part')
     try:
         path = m.download_url(url, dest_path=rars, dest_filename=key + '.rar.part')
+    except OSError as ex:
+        # mega.py moves its finished temp file while still holding it open, so on Windows the copy into rars succeeds
+        # but deleting the temp file fails (WinError 32). The integrity check ran before the move, so the copy is good.
+        if getattr(ex, 'winerror', None) == 32 and os.path.exists(part) and os.path.getsize(part) >= total:
+            path = part
+        else:
+            raise
     finally:
         stop.set()
     move_into_place(str(path), target)
+    for f in set(glob.glob(os.path.join(tempfile.gettempdir(), 'megapy_*'))) - before:     # leftover temp copy
+        try:
+            os.remove(f)
+        except OSError:
+            pass
     return [target]
 
 
